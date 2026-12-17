@@ -404,8 +404,53 @@ _PDL to be added by Anas Awsan on branch `anas-pdl`._
 ---
 
 #### 5.6.3 Module: Validate Locker Scan\* (PDL) — SS6
+```text
+PROCEDURE ValidateLockerScan(qrToken, lockerId)
+    INPUT:  qrToken (String, 36 characters), lockerId (String)
+    OUTPUT: "Key released" OR refusal reason shown on the locker screen
 
-_PDL to be added by Ahmed Nashwan on branch `ahmed-pdl`._
+    scanTime <- NOW
+    reason   <- EMPTY
+    booking  <- QueryBookingByToken(qrToken)
+    locker   <- QueryLocker(lockerId)
+
+    IF qrToken IS EMPTY OR booking NOT EXISTS OR booking.Status <> "Approved" THEN
+        reason <- "Invalid pass"
+    ELSE IF scanTime < (booking.StartTime - 15 minutes) OR scanTime > booking.EndTime THEN
+        reason <- "Wrong time"
+    ELSE IF locker.EquipmentID <> booking.EquipmentID THEN
+        reason <- "Wrong locker"
+    END IF
+
+    IF reason IS NOT EMPTY THEN
+        SaveKeyReleaseLog(lockerId, booking.BookingID OR EMPTY, scanTime, "Refused")
+        DisplayOnLocker(reason)
+        RETURN reason
+    END IF
+
+    attempts <- 0
+    released <- FALSE
+    WHILE released = FALSE AND attempts < 3 DO
+        released <- SendReleaseCommand(lockerId)
+        attempts <- attempts + 1
+    END WHILE
+
+    IF released = TRUE THEN
+        locker.Status <- "Released"
+        SaveKeyReleaseLog(lockerId, booking.BookingID, scanTime, "Success")
+        CALL SS5.Notify(booking.MatricNo, "KeyRelease", "Key released")
+        DisplayOnLocker("Key released")
+        RETURN "Key released"
+    ELSE
+        locker.Status <- "Fault"
+        SaveKeyReleaseLog(lockerId, booking.BookingID, scanTime, "Refused")
+        CALL SS5.Notify(lab technician, "Alert", "Lock error at locker " + lockerId)
+        DisplayOnLocker("Locker fault: please contact the lab technician")
+        RETURN "Locker fault"
+    END IF
+END PROCEDURE
+```
+
 
 ---
 
