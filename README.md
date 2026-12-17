@@ -5,8 +5,7 @@ Software Design Document repository for BIK20303 Software Design, Semester I 202
 Lecturer: Dr. Nur Liyana Binti Sulaiman.
 
 ## Project Status
-Project Status: SDD final report submitted; living SDD.md under PDL review.
-
+Project Status: PDL module SS6 (Smart Locker) written and under review.
 ## Group Members
 
 | No. | Name | Matric | PDL module | Branch |
