@@ -5,7 +5,9 @@ Software Design Document repository for BIK20303 Software Design, Semester I 202
 Lecturer: Dr. Nur Liyana Binti Sulaiman.
 
 ## Project Status
-Project Status: PDL module SS6 (Smart Locker) written and under review.
+* Jowel: Project Status: PDL module SS1 (Create Booking) written and under review.
+* Anas: Project Status: PDL module SS2 (Approve Booking) written and under review.
+* Dipto: Project Status: PDL module SS7 (Predictive Maintenance) written and under review.
 ## Group Members
 
 | No. | Name | Matric | PDL module | Branch |
