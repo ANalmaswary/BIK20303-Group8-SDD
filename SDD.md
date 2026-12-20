@@ -469,7 +469,10 @@ PROCEDURE ValidateLockerScan(qrToken, lockerId)
 
     IF qrToken IS EMPTY OR booking NOT EXISTS OR booking.Status <> "Approved" THEN
         reason <- "Invalid pass"
-    ELSE IF scanTime < (booking.StartTime - 15 minutes) OR scanTime > booking.EndTime THEN
+    ELSE IF locker NOT EXISTS THEN
+        reason <- "Invalid locker"
+    ELSE IF scanTime < (booking.Date + booking.StartTime - 15 minutes)
+            OR scanTime > (booking.Date + booking.EndTime) THEN
         reason <- "Wrong time"
     ELSE IF locker.EquipmentID <> booking.EquipmentID THEN
         reason <- "Wrong locker"
