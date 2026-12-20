@@ -393,7 +393,60 @@ Each group member refines one core module into structured Process Design Languag
 
 #### 5.6.1 Module: Create Booking (PDL) — SS1
 
-_PDL to be added by Md Jowel on branch `jowel-pdl`._
+```text
+PROCEDURE CreateBooking(matricNo, equipmentId, date, startTime, endTime)
+    INPUT:  matricNo (String), equipmentId (String), date (Date),
+            startTime (Time), endTime (Time)
+    OUTPUT: bookingId (Integer) OR ErrorMessage
+
+    IF matricNo IS EMPTY OR equipmentId IS EMPTY OR date IS EMPTY OR
+       startTime IS EMPTY OR endTime IS EMPTY THEN
+        RETURN "Error: All fields are required"
+    END IF
+
+    IF endTime <= startTime OR (endTime - startTime) > 4 hours THEN
+        RETURN "Error: A booking must be longer than 0 and at most 4 hours"
+    END IF
+
+    student <- QueryStudent(matricNo)
+    IF student NOT EXISTS OR student.Status <> "Active" THEN
+        RETURN "Error: Account not active"
+    END IF
+
+    hasValidCert <- FALSE
+    certificates <- QuerySafetyCertificates(matricNo)
+    WHILE certificates HAS MORE AND hasValidCert = FALSE DO
+        cert <- NEXT certificate
+        IF cert.IsValidOn(date) THEN
+            hasValidCert <- TRUE
+        END IF
+    END WHILE
+
+    IF hasValidCert = FALSE THEN
+        RETURN "Error: No valid safety certificate"
+    END IF
+
+    BEGIN TRANSACTION
+        equipment <- QueryEquipment(equipmentId)
+        IF equipment NOT EXISTS OR equipment.State <> "Available" THEN
+            ROLLBACK
+            RETURN "Error: Equipment not available"
+        END IF
+
+        IF IsSlotFree(equipmentId, date, startTime, endTime) = FALSE THEN
+            ROLLBACK
+            RETURN "Error: Slot already taken"
+        END IF
+
+        bookingId <- SaveBooking(matricNo, equipmentId, date, startTime,
+                                 endTime, Status = "Pending",
+                                 QRToken = GenerateToken())
+    COMMIT
+
+    CALL SS2.StartApproval(bookingId)
+    RETURN bookingId
+END PROCEDURE
+```
 
 ---
 
