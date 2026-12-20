@@ -13,7 +13,7 @@
 | No. | Name | Matric |
 |---|---|---|
 | 1 | Md Jowel | AI250004 |
-| 2 | Anas Awsan Abdulrazzaq Musaed Sallam | AI250036 |
+| 2 | Anas Awsan Abdulrazzaq| AI250036 |
 | 3 | Ahmed Nashwan Ahmed Al-Maswary | AI250001 |
 | 4 | Dipto Howlader | AI250002 |
 
