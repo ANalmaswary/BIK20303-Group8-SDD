@@ -456,7 +456,50 @@ END PROCEDURE
 
 #### 5.6.4 Module: Calculate Maintenance Risk\* (PDL) — SS7
 
-_PDL to be added by Dipto Howlader on branch `dipto-pdl`._
+```text
+PROCEDURE RunMaintenanceRiskCheck()
+    INPUT:  none (started by the timer after each return and once a day)
+    OUTPUT: alertsCreated (Integer)
+
+    alertsCreated <- 0
+    items <- QueryEquipmentByState("Available")
+    WHILE items HAS MORE DO
+        equipment <- NEXT item
+        score <- CalculateRisk(equipment)
+        IF score >= 70 THEN
+            IF score >= 90 THEN
+                riskLevel <- "Critical"
+            ELSE
+                riskLevel <- "High"
+            END IF
+            SaveMaintenanceAlert(equipment.EquipmentID, score, riskLevel, NOW, "Open")
+            CALL SS3.ChangeState(equipment.EquipmentID, "Maintenance Due")
+            CALL SS5.Notify(lab technician, "Alert",
+                            equipment.Name + " risk score " + score)
+            alertsCreated <- alertsCreated + 1
+        END IF
+    END WHILE
+    RETURN alertsCreated
+END PROCEDURE
+
+PROCEDURE CalculateRisk(equipment)
+    INPUT:  equipment (Equipment record), serviceInterval (hours, set by admin)
+    OUTPUT: riskScore (Integer from 0 to 100)
+
+    IF serviceInterval <= 0 THEN
+        RETURN "Error: Service interval is not set"
+    END IF
+
+    usage    <- SUM of UsageLog.HoursUsed for this item
+                WHERE LogDate > equipment.LastServiceDate
+    failures <- COUNT of FaultLog for this item in the last 90 days
+
+    usagePart   <- MIN(usage / serviceInterval, 1)
+    failurePart <- MIN(failures / 3, 1)
+    riskScore   <- ROUND(60 x usagePart + 40 x failurePart)
+    RETURN riskScore
+END PROCEDURE
+```
 
 ---
 
