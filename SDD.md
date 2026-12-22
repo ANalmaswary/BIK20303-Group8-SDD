@@ -452,7 +452,85 @@ END PROCEDURE
 
 #### 5.6.2 Module: Approve Booking (PDL) — SS2
 
-_PDL to be added by Anas Awsan on branch `anas-pdl`._
+```text
+PROCEDURE ApproveBooking(bookingId, staffId, decision, remarks)
+    INPUT:  bookingId (Integer), staffId (String),
+            decision (String: "Approved" or "Rejected"), remarks (String)
+    OUTPUT: new booking status ("Pending", "Approved" or "Rejected")
+            OR ErrorMessage
+
+    IF decision <> "Approved" AND decision <> "Rejected" THEN
+        RETURN "Error: Decision must be Approved or Rejected"
+    END IF
+
+    IF decision = "Rejected" AND remarks IS EMPTY THEN
+        RETURN "Error: A reason is required to reject a booking"
+    END IF
+
+    booking <- QueryBooking(bookingId)
+    IF booking NOT EXISTS OR booking.Status <> "Pending" THEN
+        RETURN "Error: Booking is not waiting for approval"
+    END IF
+
+    staff   <- QueryStaff(staffId)
+    student <- QueryStudent(booking.MatricNo)
+
+    level <- 1
+    approvals <- QueryApprovals(bookingId)
+    WHILE approvals HAS MORE DO
+        approval <- NEXT approval
+        IF approval.ApproverID = staffId THEN
+            RETURN "Error: The same staff cannot approve both levels"
+        END IF
+        level <- level + 1
+    END WHILE
+
+    IF level = 1 THEN
+        IF staff.Role <> "Supervisor" OR student.SupervisorID <> staffId THEN
+            RETURN "Error: Level 1 must be decided by the student's supervisor"
+        END IF
+    ELSE IF level = 2 THEN
+        IF staff.Role <> "Lab Technician" AND staff.Role <> "Admin" THEN
+            RETURN "Error: Level 2 must be decided by a lab technician or admin"
+        END IF
+    ELSE
+        RETURN "Error: Booking already has two approvals"
+    END IF
+
+    BEGIN TRANSACTION
+        SaveApproval(bookingId, staffId, level, decision, NOW, remarks)
+
+        IF decision = "Rejected" THEN
+            booking.Status <- "Rejected"
+            COMMIT
+            CALL SS5.Notify(booking.MatricNo, "Approval",
+                            "Booking rejected: " + remarks)
+            RETURN "Rejected"
+        END IF
+
+        IF level = 1 THEN
+            COMMIT
+            CALL SS5.Notify(lab technician, "Approval",
+                            "Booking " + bookingId + " is waiting for level 2")
+            RETURN "Pending"
+        END IF
+
+        equipment <- QueryEquipment(booking.EquipmentID)
+        IF equipment.State <> "Available" THEN
+            ROLLBACK
+            RETURN "Error: Equipment is no longer available"
+        END IF
+
+        booking.Status <- "Approved"
+        CALL SS3.ChangeState(booking.EquipmentID, "Reserved")
+    COMMIT
+
+    qrPass <- GenerateQRPassPDF(booking.BookingID, booking.QRToken)
+    CALL SS5.Notify(booking.MatricNo, "Approval",
+                    "Booking approved. Your QR pass is attached", qrPass)
+    RETURN "Approved"
+END PROCEDURE
+```
 
 ---
 
