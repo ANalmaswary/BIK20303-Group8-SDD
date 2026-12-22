@@ -5,7 +5,8 @@ Software Design Document repository for BIK20303 Software Design, Semester I 202
 Lecturer: Dr. Nur Liyana Binti Sulaiman.
 
 ## Project Status
-Project Status: PDL module SS7 (Predictive Maintenance) written and under review.
+Project Status: All four PDL modules (SS1, SS2, SS6 and SS7) are written and merged into `main`.
+
 ## Group Members
 
 | No. | Name | Matric | PDL module | Branch |
