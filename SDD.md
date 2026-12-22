@@ -751,7 +751,9 @@ The screens are from the interactive prototype of eLabRent (link in Appendix A).
 ### 8.1 Appendix A: Prototype Link
 The interactive prototype of eLabRent is at this link:
 
-> **TODO:** _insert the interactive prototype link here._
+[eLabRent Interactive Prototype (Figma)](https://www.figma.com/design/cNekdBW0T6VQEB7OBfwvDx/eLabRent-Interactive-Prototype)
+
+To run it, open the link and click Present. No Figma account is needed.
 
 Screenshots of all prototype screens: [`docs/prototype/`](docs/prototype/).
 
