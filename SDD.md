@@ -211,11 +211,12 @@ Entities are in alphabetical order. `*` marks a table added by an upgraded featu
 | | Barcode | VARCHAR(30) | Barcode scanned at return |
 | | Category | VARCHAR(50) | Type of equipment |
 | | State | VARCHAR(20) | Available, Reserved, Under Repair, Maintenance Due\* or Retired |
-| | LastServiceDate | DATE | Date of the last service |
+| | LastServiceDate | DATE | Date of the last service. For a new item, the purchase date, so it is never empty |
 | FaultLog | FaultID (PK) | INT | Fault number |
 | | EquipmentID (FK) | VARCHAR(10) | Item with the fault |
 | | TechnicianID (FK) | VARCHAR(10) | Technician in charge |
 | | Description | VARCHAR(500) | What is wrong |
+| | ReportedDate | DATE | Day the fault was reported |
 | | Status | VARCHAR(15) | Open, In Repair or Fixed |
 | | ChecklistResult | TEXT | Maintenance checklist result |
 | KeyReleaseLog\* | LogID (PK) | INT | Log number |
@@ -467,37 +468,42 @@ PROCEDURE ApproveBooking(bookingId, staffId, decision, remarks)
         RETURN "Error: A reason is required to reject a booking"
     END IF
 
-    booking <- QueryBooking(bookingId)
-    IF booking NOT EXISTS OR booking.Status <> "Pending" THEN
-        RETURN "Error: Booking is not waiting for approval"
-    END IF
-
-    staff   <- QueryStaff(staffId)
-    student <- QueryStudent(booking.MatricNo)
-
-    level <- 1
-    approvals <- QueryApprovals(bookingId)
-    WHILE approvals HAS MORE DO
-        approval <- NEXT approval
-        IF approval.ApproverID = staffId THEN
-            RETURN "Error: The same staff cannot approve both levels"
-        END IF
-        level <- level + 1
-    END WHILE
-
-    IF level = 1 THEN
-        IF staff.Role <> "Supervisor" OR student.SupervisorID <> staffId THEN
-            RETURN "Error: Level 1 must be decided by the student's supervisor"
-        END IF
-    ELSE IF level = 2 THEN
-        IF staff.Role <> "Lab Technician" AND staff.Role <> "Admin" THEN
-            RETURN "Error: Level 2 must be decided by a lab technician or admin"
-        END IF
-    ELSE
-        RETURN "Error: Booking already has two approvals"
-    END IF
-
     BEGIN TRANSACTION
+        booking <- QueryBookingWithLock(bookingId)
+        IF booking NOT EXISTS OR booking.Status <> "Pending" THEN
+            ROLLBACK
+            RETURN "Error: Booking is not waiting for approval"
+        END IF
+
+        staff   <- QueryStaff(staffId)
+        student <- QueryStudent(booking.MatricNo)
+
+        level <- 1
+        approvals <- QueryApprovals(bookingId)
+        WHILE approvals HAS MORE DO
+            approval <- NEXT approval
+            IF approval.ApproverID = staffId THEN
+                ROLLBACK
+                RETURN "Error: The same staff cannot approve both levels"
+            END IF
+            level <- level + 1
+        END WHILE
+
+        IF level = 1 THEN
+            IF staff.Role <> "Supervisor" OR student.SupervisorID <> staffId THEN
+                ROLLBACK
+                RETURN "Error: Level 1 must be decided by the student's supervisor"
+            END IF
+        ELSE IF level = 2 THEN
+            IF staff.Role <> "Lab Technician" AND staff.Role <> "Admin" THEN
+                ROLLBACK
+                RETURN "Error: Level 2 must be decided by a lab technician or admin"
+            END IF
+        ELSE
+            ROLLBACK
+            RETURN "Error: Booking already has two approvals"
+        END IF
+
         SaveApproval(bookingId, staffId, level, decision, NOW, remarks)
 
         IF decision = "Rejected" THEN
@@ -531,6 +537,8 @@ PROCEDURE ApproveBooking(bookingId, staffId, decision, remarks)
     RETURN "Approved"
 END PROCEDURE
 ```
+
+`QueryBookingWithLock` locks the booking until COMMIT or ROLLBACK. A second approver has to wait and then reads the new status and level, so two requests cannot create conflicting approvals.
 
 ---
 
@@ -626,7 +634,8 @@ PROCEDURE CalculateRisk(equipment)
 
     usage    <- SUM of UsageLog.HoursUsed for this item
                 WHERE LogDate > equipment.LastServiceDate
-    failures <- COUNT of FaultLog for this item in the last 90 days
+    failures <- COUNT of FaultLog for this item
+                WHERE ReportedDate >= TODAY - 90 days
 
     usagePart   <- MIN(usage / serviceInterval, 1)
     failurePart <- MIN(failures / 3, 1)
